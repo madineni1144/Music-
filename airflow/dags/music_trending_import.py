@@ -3,6 +3,7 @@ from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 import json
+import os
 import re
 
 import psycopg2
@@ -23,7 +24,7 @@ DB_CONFIG = {
     "port": 5432,
     "database": "music_app",
     "user": "postgres",
-    "password": "momdad4567",
+    "password": os.environ.get("MUSICAPP_DB_PASSWORD"),
 }
 
 

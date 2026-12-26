@@ -11,9 +11,10 @@ services:
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql+psycopg2://postgres:momdad1234@host.docker.internal:5432/airflow"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "${AIRFLOW_DB_CONN:?set AIRFLOW_DB_CONN}"
       AIRFLOW__CORE__EXECUTION_API_SERVER_URL: "http://music-airflow:8080/execution/"
-      AIRFLOW__API_AUTH__JWT_SECRET: "kW52Fz9TFtV5uG92eOleaQ=="
+      AIRFLOW__API_AUTH__JWT_SECRET: "${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET}"
+      MUSICAPP_DB_PASSWORD: "${MUSICAPP_DB_PASSWORD:?set MUSICAPP_DB_PASSWORD}"
     volumes:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs
@@ -31,9 +32,10 @@ services:
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql+psycopg2://postgres:momdad1234@host.docker.internal:5432/airflow"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "${AIRFLOW_DB_CONN:?set AIRFLOW_DB_CONN}"
       AIRFLOW__CORE__EXECUTION_API_SERVER_URL: "http://music-airflow:8080/execution/"
-      AIRFLOW__API_AUTH__JWT_SECRET: "kW52Fz9TFtV5uG92eOleaQ=="
+      AIRFLOW__API_AUTH__JWT_SECRET: "${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET}"
+      MUSICAPP_DB_PASSWORD: "${MUSICAPP_DB_PASSWORD:?set MUSICAPP_DB_PASSWORD}"
     volumes:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs
@@ -50,9 +52,10 @@ services:
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql+psycopg2://postgres:momdad4567@host.docker.internal:5432/airflow"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "${AIRFLOW_DB_CONN:?set AIRFLOW_DB_CONN}"
       AIRFLOW__CORE__EXECUTION_API_SERVER_URL: "http://music-airflow:8080/execution/"
-      AIRFLOW__API_AUTH__JWT_SECRET: "kW52Fz9TFtV5uG92eOleaQ=="
+      AIRFLOW__API_AUTH__JWT_SECRET: "${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET}"
+      MUSICAPP_DB_PASSWORD: "${MUSICAPP_DB_PASSWORD:?set MUSICAPP_DB_PASSWORD}"
     volumes:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs
