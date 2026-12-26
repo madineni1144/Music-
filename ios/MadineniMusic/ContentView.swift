@@ -863,6 +863,8 @@ private struct AccountScreen: View {
                     }
                 }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(MusicStyle.surface, in: RoundedRectangle(cornerRadius: 20))
 
+                UserAccountPanel()
+
                 HStack(spacing: 12) {
                     statistic("Songs", value: library.songs.count)
                     statistic("Albums", value: library.albums.count)

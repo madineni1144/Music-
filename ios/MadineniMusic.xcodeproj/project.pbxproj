@@ -15,6 +15,7 @@
 		A10000000000000000000007 /* InternetTrending.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* InternetTrending.swift */; };
 		A10000000000000000000008 /* ArtworkLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* ArtworkLoader.swift */; };
 		A10000000000000000000009 /* ReleaseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* ReleaseModels.swift */; };
+		A1000000000000000000000B /* UserAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000B /* UserAccount.swift */; };
 		A1000000000000000000000A /* AppUpdate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* AppUpdate.swift */; };
 		A1000000000000000000000B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000B /* Assets.xcassets */; };
 		A1000000000000000000000E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* PrivacyInfo.xcprivacy */; };
@@ -37,6 +38,7 @@
 		B10000000000000000000007 /* InternetTrending.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InternetTrending.swift; sourceTree = "<group>"; };
 		B10000000000000000000008 /* ArtworkLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkLoader.swift; sourceTree = "<group>"; };
 		B10000000000000000000009 /* ReleaseModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseModels.swift; sourceTree = "<group>"; };
+		B1000000000000000000000B /* UserAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserAccount.swift; sourceTree = "<group>"; };
 		B1000000000000000000000A /* AppUpdate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdate.swift; sourceTree = "<group>"; };
 		B1000000000000000000000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1000000000000000000000E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -64,6 +66,7 @@
 			B10000000000000000000008 /* ArtworkLoader.swift */,
 			B10000000000000000000009 /* ReleaseModels.swift */,
 			B1000000000000000000000A /* AppUpdate.swift */,
+			B1000000000000000000000B /* UserAccount.swift */,
 			B1000000000000000000000B /* Assets.xcassets */,
 			B1000000000000000000000C /* Info.plist */,
 			B1000000000000000000000E /* PrivacyInfo.xcprivacy */,
@@ -97,6 +100,7 @@
 			A10000000000000000000008 /* ArtworkLoader.swift in Sources */,
 			A10000000000000000000009 /* ReleaseModels.swift in Sources */,
 			A1000000000000000000000A /* AppUpdate.swift in Sources */,
+			A1000000000000000000000B /* UserAccount.swift in Sources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		C10000000000000000000004 /* Sources (tests) */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000010 /* MusicLibraryTests.swift in Sources */, A10000000000000000000011 /* MusicLibrary.swift in Sources (tests) */, A10000000000000000000012 /* MusicModels.swift in Sources (tests) */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
