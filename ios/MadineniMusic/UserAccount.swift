@@ -82,6 +82,17 @@ final class UserAccount: ObservableObject {
         } catch { self.error = error.localizedDescription }
     }
 
+    func deleteAccount(password: String) async {
+        guard !busy else { return }
+        busy = true; error = nil
+        defer { busy = false }
+        do {
+            _ = try await request("me", method: "DELETE", body: ["password": password])
+            if let server { SecItemDelete(keychainQuery(server) as CFDictionary) }
+            token = nil; user = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
     private struct Response: Decodable { let user: UserProfile?; let token: String? }
     private struct Failure: Decodable { let error: String }
     private func request(_ path: String, method: String, body: [String: String]? = nil) async throws -> Response {
@@ -130,6 +141,8 @@ struct UserAccountPanel: View {
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var confirmDelete = false
+    @State private var deletePassword = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let user = account.user {
@@ -142,6 +155,18 @@ struct UserAccountPanel: View {
                     Task { await account.signOut(); if account.user == nil { player.clear() } }
                 }
                 Text("Favorites are saved on this device. Server playlists are shared.").font(.caption).foregroundStyle(.secondary)
+                Button("Delete account", role: .destructive) { confirmDelete = true }
+                    .alert("Delete your account?", isPresented: $confirmDelete) {
+                        SecureField("Current password", text: $deletePassword)
+                        Button("Delete permanently", role: .destructive) {
+                            let entered = deletePassword
+                            deletePassword = ""
+                            Task { await account.deleteAccount(password: entered); if account.user == nil { player.clear() } }
+                        }
+                        Button("Cancel", role: .cancel) { deletePassword = "" }
+                    } message: {
+                        Text("This permanently removes your account and everything saved in it.")
+                    }
             } else {
                 Text(register ? "Create your account" : "Sign in").font(.title2.bold())
                 if register { TextField("Name", text: $name).textContentType(.name) }
