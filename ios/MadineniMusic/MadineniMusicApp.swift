@@ -22,6 +22,10 @@ struct MadineniMusicApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await account.refreshSession() } }
                 }
+                // Covers sign-out, deletion and a session ended by the server.
+                .onChange(of: account.user?.id) { previous, id in
+                    if previous != nil && id == nil { player.clear() }
+                }
                 .onChange(of: player.recentSongs.first?.id) { _, id in
                     if let id { Task { await library.recordPlay(id) } }
                 }

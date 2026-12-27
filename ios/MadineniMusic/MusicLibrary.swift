@@ -101,7 +101,10 @@ final class MusicLibrary: ObservableObject {
         serverHistory = []
         favoriteIDs = []
         for key in ["favoriteSongIDs", "pendingFavorites", "libraryOwner"] { defaults.removeObject(forKey: key) }
-        Task { await refreshPlaylists() }
+        // A private server's catalog must not outlive the session; an open one simply reloads.
+        artworkTask?.cancel()
+        songs = []; albums = []; albumArtwork = [:]; hasLoaded = false
+        Task { await connect(); await refreshPlaylists() }
     }
 
     /// Changes not yet accepted by the server, so an offline tap is not lost.
@@ -182,8 +185,8 @@ final class MusicLibrary: ObservableObject {
     }
 
     private func publish(_ values: [Song], server base: URL) {
-        if server != base {
-            if server != nil { writeToken = "" }
+        if server != nil && server != base { writeToken = "" }
+        if server != base || albumArtwork.isEmpty {
             albumArtwork = [:]
             artworkTask?.cancel()
             if fetchArtwork { artworkTask = Task { await self.fetchAlbumArtwork(base) } }
