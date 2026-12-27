@@ -197,6 +197,8 @@ final class UserAccount: ObservableObject {
         security = try? await fetch("security", as: AccountSecurity.self)
         await refreshMediaCookie()
         library?.useAccount(.init(server: server, token: token, userID: user.id))
+        // A private server refuses the catalog until there is a session.
+        if let library, !library.hasLoaded { await library.connect(to: server.absoluteString) }
         await library?.syncAccount()
         await renewNonce()
     }
@@ -376,7 +378,13 @@ struct UserAccountPanel: View {
                 }
             } else {
                 Text(register ? "Create your account" : "Sign in").font(.title2.bold())
-                providerButtons { proof in await account.signIn(proof: proof) }
+                providerButtons { proof in
+                    // The server asks for the password before linking a provider to an existing account.
+                    var proof = proof
+                    if !password.isEmpty { proof["password"] = password }
+                    await account.signIn(proof: proof)
+                    if account.user != nil { password = "" }
+                }
                 if register { TextField("Name", text: $name).textContentType(.name) }
                 TextField("Email", text: $email).keyboardType(.emailAddress).textContentType(.username)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
