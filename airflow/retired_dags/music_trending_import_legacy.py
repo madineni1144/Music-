@@ -2,6 +2,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+import os
 import json
 import re
 
@@ -23,7 +24,7 @@ DB_CONFIG = {
     "port": 5432,
     "database": "music_app",
     "user": "postgres",
-    "password": "momdad4567",
+    "password": os.environ.get("MUSICAPP_DB_PASSWORD"),
 }
 
 
