@@ -21,6 +21,10 @@ final class MusicLibrary: ObservableObject {
     @Published private(set) var favoriteIDs: Set<Int>
     @Published private(set) var loadMessage = "Connecting to your music server…"
     @Published private(set) var loadIssue: String?
+    struct Account: Equatable { let server: URL; let token: String; let userID: String }
+    /// Set while signed in: favorites, history and playlists then belong to this account.
+    @Published private(set) var account: Account?
+    @Published private(set) var serverHistory: [Song] = []
     private var loadTask: Task<Bool, Never>?
     private var timedOut = false
     private var resumeBase: URL?
@@ -72,6 +76,89 @@ final class MusicLibrary: ObservableObject {
     func toggleFavorite(_ song: Song) {
         if !favoriteIDs.insert(song.id).inserted { favoriteIDs.remove(song.id) }
         defaults.set(favoriteIDs.sorted(), forKey: "favoriteSongIDs")
+        guard account != nil else { return }
+        queueFavorite(song.id, favoriteIDs.contains(song.id))
+        Task { await flushFavorites() }
+    }
+
+    // MARK: Account sync
+
+    func useAccount(_ value: Account) {
+        let owner = defaults.string(forKey: "libraryOwner")
+        if owner != value.userID {
+            // Favorites made before signing in join the account; another account's never do.
+            if owner == nil { for id in favoriteIDs { queueFavorite(id, true) } }
+            else { favoriteIDs = []; defaults.removeObject(forKey: "pendingFavorites") }
+            defaults.set(value.userID, forKey: "libraryOwner")
+        }
+        account = value
+        playlists = []
+    }
+
+    func signedOut() {
+        account = nil
+        playlists = []
+        serverHistory = []
+        favoriteIDs = []
+        for key in ["favoriteSongIDs", "pendingFavorites", "libraryOwner"] { defaults.removeObject(forKey: key) }
+        Task { await refreshPlaylists() }
+    }
+
+    /// Changes not yet accepted by the server, so an offline tap is not lost.
+    private var pendingFavorites: [String: Bool] { defaults.dictionary(forKey: "pendingFavorites") as? [String: Bool] ?? [:] }
+
+    private func queueFavorite(_ id: Int, _ saved: Bool) {
+        var pending = pendingFavorites
+        pending[String(id)] = saved
+        defaults.set(pending, forKey: "pendingFavorites")
+    }
+
+    private func flushFavorites() async {
+        for (id, saved) in pendingFavorites {
+            do { _ = try await accountRequest("favorites/\(id)", method: saved ? "PUT" : "DELETE") }
+            catch { return }
+            var pending = pendingFavorites
+            if pending[id] == saved { pending[id] = nil }
+            defaults.set(pending, forKey: "pendingFavorites")
+        }
+    }
+
+    func syncAccount() async {
+        guard account != nil else { return }
+        await flushFavorites()
+        if pendingFavorites.isEmpty, let data = try? await accountRequest("favorites"),
+           let page = try? JSONDecoder().decode(SongPage.self, from: data) {
+            favoriteIDs = Set(page.songs.map(\.id))
+            defaults.set(favoriteIDs.sorted(), forKey: "favoriteSongIDs")
+        }
+        if let data = try? await accountRequest("history"), let page = try? JSONDecoder().decode(SongPage.self, from: data) {
+            serverHistory = page.songs
+        }
+        _ = await refreshPlaylists()
+    }
+
+    func recordPlay(_ id: Int) async { _ = try? await accountRequest("history/\(id)", method: "POST") }
+    func clearServerHistory() async {
+        serverHistory = []
+        _ = try? await accountRequest("history", method: "DELETE")
+    }
+
+    private func accountRequest(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
+        guard let account else { throw PlaylistError.response("Sign in first.") }
+        var url = account.server
+        for component in ("api/auth/library/" + path).split(separator: "/") { url.appendPathComponent(String(component)) }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer " + account.token, forHTTPHeaderField: "Authorization")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        // The bearer token must not follow a redirect.
+        let (data, response) = try await session.data(for: request, delegate: NoRedirect())
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw PlaylistError.response((try? JSONDecoder().decode(APIErrorResponse.self, from: data))?.error ?? "The request failed. Check your server connection.")
+        }
+        return data
     }
 
     /// Backend contract: GET /api/songs/:id/lyrics (see backend/madineni-lyrics.cjs).
@@ -143,9 +230,9 @@ final class MusicLibrary: ObservableObject {
 
     @discardableResult
     func refreshPlaylists() async -> Bool {
-        guard let server else { return false }
+        guard let server = account?.server ?? server else { return false }
         do {
-            let data = try await playlistRequest("api/playlists", server: server)
+            let data = account != nil ? try await accountRequest("playlists") : try await playlistRequest("api/playlists", server: server)
             let page = try JSONDecoder().decode(PlaylistPage.self, from: data)
             playlists = page.data.filter { $0.id > 0 }
             playlistError = nil
@@ -162,7 +249,8 @@ final class MusicLibrary: ObservableObject {
         guard !clean.isEmpty else { playlistError = "Enter a playlist name."; return false }
         do {
             let body = try JSONSerialization.data(withJSONObject: ["name": clean, "description": ""])
-            _ = try await playlistRequest("api/playlists", server: server, method: "POST", body: body)
+            if account != nil { _ = try await accountRequest("playlists", method: "POST", body: body) }
+            else { _ = try await playlistRequest("api/playlists", server: server, method: "POST", body: body) }
             return await refreshPlaylists()
         } catch { playlistError = error.localizedDescription; return false }
     }
@@ -170,7 +258,8 @@ final class MusicLibrary: ObservableObject {
     func loadPlaylistSongs(_ playlist: MusicPlaylist) async -> [Song]? {
         guard let server else { playlistError = "Connect to your music server first."; return nil }
         do {
-            let data = try await playlistRequest("api/playlists/\(playlist.id)/songs", server: server)
+            let data = account != nil ? try await accountRequest("playlists/\(playlist.id)/songs")
+                : try await playlistRequest("api/playlists/\(playlist.id)/songs", server: server)
             let page = try JSONDecoder().decode(SongPage.self, from: data)
             playlistError = nil
             // Use the full catalog row when available, preserving album IDs and artwork metadata.
@@ -183,7 +272,8 @@ final class MusicLibrary: ObservableObject {
         guard let server else { playlistError = "Connect to your music server first."; return false }
         do {
             let body = try JSONSerialization.data(withJSONObject: ["song_id": song.id])
-            _ = try await playlistRequest("api/playlists/\(playlist.id)/songs", server: server, method: "POST", body: body)
+            if account != nil { _ = try await accountRequest("playlists/\(playlist.id)/songs/\(song.id)", method: "PUT") }
+            else { _ = try await playlistRequest("api/playlists/\(playlist.id)/songs", server: server, method: "POST", body: body) }
             return await refreshPlaylists()
         } catch { playlistError = error.localizedDescription; return false }
     }
@@ -191,7 +281,8 @@ final class MusicLibrary: ObservableObject {
     func remove(_ song: Song, from playlist: MusicPlaylist) async -> Bool {
         guard let server else { playlistError = "Connect to your music server first."; return false }
         do {
-            _ = try await playlistRequest("api/playlists/\(playlist.id)/songs/\(song.id)", server: server, method: "DELETE")
+            if account != nil { _ = try await accountRequest("playlists/\(playlist.id)/songs/\(song.id)", method: "DELETE") }
+            else { _ = try await playlistRequest("api/playlists/\(playlist.id)/songs/\(song.id)", server: server, method: "DELETE") }
             _ = await refreshPlaylists()
             return true
         } catch { playlistError = error.localizedDescription; return false }
@@ -200,7 +291,8 @@ final class MusicLibrary: ObservableObject {
     func deletePlaylist(_ playlist: MusicPlaylist) async -> Bool {
         guard let server else { playlistError = "Connect to your music server first."; return false }
         do {
-            _ = try await playlistRequest("api/playlists/\(playlist.id)", server: server, method: "DELETE")
+            if account != nil { _ = try await accountRequest("playlists/\(playlist.id)", method: "DELETE") }
+            else { _ = try await playlistRequest("api/playlists/\(playlist.id)", server: server, method: "DELETE") }
             return await refreshPlaylists()
         } catch { playlistError = error.localizedDescription; return false }
     }
@@ -316,6 +408,13 @@ final class MusicLibrary: ObservableObject {
             self.error = loadIssue
             return false
         }
+    }
+}
+
+private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }
 

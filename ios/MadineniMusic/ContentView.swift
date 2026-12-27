@@ -672,9 +672,14 @@ private struct LibraryScreen: View {
                         }.buttonStyle(.plain)
                     }
                 } else if section == "History" {
-                    HStack { Text("This session").font(.headline); Spacer(); Button("Clear") { player.clearHistory() }.disabled(player.recentSongs.isEmpty) }
+                    HStack { Text("This session").font(.headline); Spacer(); Button("Clear") { player.clearHistory(); Task { await library.clearServerHistory() } }.disabled(player.recentSongs.isEmpty && library.serverHistory.isEmpty) }
                     ForEach(player.recentSongs) { song in SongRow(song: song, context: player.recentSongs) }
-                    if player.recentSongs.isEmpty { Text("Played songs appear here. History stays in memory for this session.").foregroundStyle(.secondary) }
+                    if player.recentSongs.isEmpty { Text(library.account == nil ? "Played songs appear here. Sign in to keep your history." : "Songs you play now appear here.").foregroundStyle(.secondary) }
+                    if !library.serverHistory.isEmpty {
+                        Text("From your account").font(.headline)
+                        // History can repeat a song, so rows are identified by position.
+                        ForEach(Array(library.serverHistory.prefix(30).enumerated()), id: \.offset) { _, song in SongRow(song: song, context: library.serverHistory) }
+                    }
                 } else {
                     HStack { Text("Up next").font(.title2.bold()); Spacer(); Button("Shuffle") { player.shuffleUpcoming() }.disabled(!player.canShuffle) }
                     Text("Hold an upcoming song to move it or remove it.").font(.caption).foregroundStyle(.secondary)
