@@ -361,12 +361,15 @@ final class MusicLibraryTests: XCTestCase {
     func testALoadInProgressCannotRestoreTheCatalogAfterSignOut() async {
         // The abandoned load would succeed; the reconnect after sign-out is refused.
         install(extra: { request in
-            guard request.url.path == "/api/songs", request.url.host != "old.test" else { return nil }
-            return (401, #"{"error":"Sign in"}"#)
+            guard request.url.path == "/api/songs" else { return nil }
+            guard request.url.host == "old.test" else { return (401, #"{"error":"Sign in"}"#) }
+            Thread.sleep(forTimeInterval: 0.5) // still on its way when the user signs out
+            return nil
         })
         let library = makeLibrary()
         let load = Task { await library.connect(to: "https://old.test") }
-        await waitUntil { library.loading }
+        await waitUntil { StubURLProtocol.log.contains { $0.url.host == "old.test" } }
+        XCTAssertTrue(library.loading, "sign-out must happen during the load")
         library.signedOut()
         let restored = await load.value
         await waitUntil { !library.loading && library.loadIssue != nil }
