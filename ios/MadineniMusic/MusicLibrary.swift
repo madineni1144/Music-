@@ -27,6 +27,8 @@ final class MusicLibrary: ObservableObject {
     @Published private(set) var serverHistory: [Song] = []
     private var loadTask: Task<Bool, Never>?
     private var timedOut = false
+    /// Changes when a load is abandoned, so its cleanup cannot disturb the next one.
+    private var loadID = 0
     private var resumeBase: URL?
     private var resumeCatalog: SongCatalogAccumulator?
     private var resumeOffset = 0
@@ -58,12 +60,14 @@ final class MusicLibrary: ObservableObject {
         loadMessage = "Connecting to your music server…"
         let operation = Task { await self.loadCatalog(candidate: candidate) }
         loadTask = operation
+        loadID += 1
+        let id = loadID
         let deadline = Task {
             do { try await Task.sleep(nanoseconds: 45_000_000_000) } catch { return }
             self.timedOut = true
             operation.cancel()
         }
-        defer { deadline.cancel(); loadTask = nil; loading = false }
+        defer { deadline.cancel(); if id == loadID { loadTask = nil; loading = false } }
         return await withTaskCancellationHandler(operation: { await operation.value }, onCancel: { operation.cancel() })
     }
 
@@ -102,6 +106,9 @@ final class MusicLibrary: ObservableObject {
         favoriteIDs = []
         for key in ["favoriteSongIDs", "pendingFavorites", "libraryOwner"] { defaults.removeObject(forKey: key) }
         // A private server's catalog must not outlive the session; an open one simply reloads.
+        // A load in progress must not put the old catalog back.
+        loadTask?.cancel(); loadTask = nil; loading = false; loadID += 1
+        resumeBase = nil; resumeCatalog = nil; resumeOffset = 0
         artworkTask?.cancel()
         songs = []; albums = []; albumArtwork = [:]; hasLoaded = false
         Task { await connect(); await refreshPlaylists() }
@@ -395,6 +402,7 @@ final class MusicLibrary: ObservableObject {
             defaults.set(serverText, forKey: "musicServerURL")
             loadMessage = "Library is ready"
             hasLoaded = true
+            loadIssue = nil
             resumeBase = nil
             resumeCatalog = nil
             resumeOffset = 0
