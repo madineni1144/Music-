@@ -4,7 +4,7 @@ name: iOS CI
 on:
   workflow_dispatch:
   pull_request:
-    branches: [feature/ios-development, feature/ios-audit-fixes]
+    branches: [main, feature/ios-development, feature/ios-audit-fixes]
     paths: ['ios/**', '.github/workflows/ios-ci.yml']
 
 permissions:
