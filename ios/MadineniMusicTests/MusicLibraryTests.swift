@@ -338,4 +338,40 @@ final class MusicLibraryTests: XCTestCase {
         second.toggleFavorite(song)
         XCTAssertFalse(second.isFavorite(song))
     }
+
+    // Sign-out on a private server
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<500 where !condition() { try? await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
+    func testSignOutDropsACatalogTheServerNoLongerAllows() async {
+        install()
+        let library = await connectedLibrary()
+        XCTAssertFalse(library.songs.isEmpty)
+        install(extra: { $0.url.path == "/api/songs" ? (401, #"{"error":"Sign in"}"#) : nil })
+        library.signedOut()
+        XCTAssertTrue(library.songs.isEmpty)
+        XCTAssertTrue(library.albums.isEmpty)
+        XCTAssertFalse(library.hasLoaded)
+        await waitUntil { !library.loading && library.loadIssue != nil }
+        XCTAssertTrue(library.songs.isEmpty)
+    }
+
+    func testALoadInProgressCannotRestoreTheCatalogAfterSignOut() async {
+        // The abandoned load would succeed; the reconnect after sign-out is refused.
+        install(extra: { request in
+            guard request.url.path == "/api/songs", request.url.host != "old.test" else { return nil }
+            return (401, #"{"error":"Sign in"}"#)
+        })
+        let library = makeLibrary()
+        let load = Task { await library.connect(to: "https://old.test") }
+        await waitUntil { library.loading }
+        library.signedOut()
+        let restored = await load.value
+        await waitUntil { !library.loading && library.loadIssue != nil }
+        XCTAssertFalse(restored)
+        XCTAssertTrue(library.songs.isEmpty)
+        XCTAssertFalse(library.hasLoaded)
+    }
 }
