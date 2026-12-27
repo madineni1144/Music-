@@ -76,7 +76,7 @@ final class UserAccount: ObservableObject {
 
     private func renewNonce() async {
         nonce = nil
-        guard user == nil || security?.has_password == false,
+        guard user == nil || security?.has_password == false || security?.providers.contains("apple") == true,
               providers?.apple == true || providers?.google != nil else { return }
         struct Nonce: Decodable { let nonce: String }
         nonce = try? await fetch("nonce", method: "POST", as: Nonce.self).nonce
@@ -352,7 +352,8 @@ struct UserAccountPanel: View {
                 if account.security?.email_verified == false, account.providers?.email == true {
                     Button("Verify my email") { Task { await account.sendVerification() } }
                 }
-                if account.security?.has_password == false {
+                // Signing in with Apple again lets the server revoke the Apple grant on deletion.
+                if account.security?.has_password == false || account.security?.providers.contains("apple") == true {
                     Text("To delete this account, sign in once more. This is permanent and removes everything saved in it.")
                         .font(.caption).foregroundStyle(.secondary)
                     providerButtons { proof in
