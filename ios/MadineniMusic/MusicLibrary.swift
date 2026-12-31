@@ -5,7 +5,14 @@ import Combine
 final class MusicLibrary: ObservableObject {
     @Published private(set) var songs: [Song] = []
     @Published private(set) var server: URL?
-    static let defaultServer = "https://madinenimusic.madineni.xyz"
+    static let liveServer = "https://madinenimusic.madineni.xyz"
+    /// Set per build by MUSIC_DEFAULT_SERVER, so a beta build can start on staging instead of the live server.
+    static let defaultServer: String = {
+        let value = Bundle.main.object(forInfoDictionaryKey: "MusicDefaultServer") as? String ?? ""
+        return value.isEmpty ? liveServer : value
+    }()
+    /// A build with another default keeps its own saved address, so it never inherits the live one from an earlier install.
+    static let serverKey = defaultServer == liveServer ? "musicServerURL" : "musicServerURL@" + defaultServer
     @Published var serverText: String
     @Published private(set) var loading = false
     @Published private(set) var hasLoaded = false
@@ -45,7 +52,7 @@ final class MusicLibrary: ObservableObject {
         self.defaults = defaults
         self.pageSize = max(1, pageSize)
         self.favoriteIDs = Set(defaults.array(forKey: "favoriteSongIDs") as? [Int] ?? [])
-        if let stored = defaults.string(forKey: "musicServerURL"), let url = try? ServerAddress.parse(stored) {
+        if let stored = defaults.string(forKey: Self.serverKey), let url = try? ServerAddress.parse(stored) {
             serverText = url.absoluteString
         } else { serverText = Self.defaultServer }
     }
@@ -399,7 +406,7 @@ final class MusicLibrary: ObservableObject {
             try Task.checkCancellation()
             publish(catalog.songs, server: base)
             serverText = base.absoluteString
-            defaults.set(serverText, forKey: "musicServerURL")
+            defaults.set(serverText, forKey: Self.serverKey)
             loadMessage = "Library is ready"
             hasLoaded = true
             loadIssue = nil
